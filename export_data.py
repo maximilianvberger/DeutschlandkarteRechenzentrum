@@ -32,7 +32,7 @@ import os
 import re
 import sys
 
-SRC = os.path.join(os.path.dirname(__file__), "index.html")
+SRC = "/Users/maximilianberger/Masterarbeit/03_outputs/maps/archive/mcda_map_DE_2000m_v147.html"
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 os.makedirs(DATA_DIR, exist_ok=True)
 
@@ -76,6 +76,11 @@ for i, line in enumerate(lines):
         lat_edges = json.loads(stripped[len("var LAT_EDGES="):].rstrip(";"))
         print(f"  LAT_EDGES: {len(lat_edges)} Einträge (Zeile {i+1})")
 
+    elif stripped.startswith("var LON_EDGES_BY_ROW=") and lon_edges is None:
+        lon_by_row = json.loads(stripped[len("var LON_EDGES_BY_ROW="):].rstrip(";"))
+        # Mittlere Breitenreihe als repräsentative 1D-Approximation verwenden
+        lon_edges = lon_by_row[len(lon_by_row) // 2]
+        print(f"  LON_EDGES_BY_ROW → Mittlere Reihe [{len(lon_by_row)//2}]: {len(lon_edges)} Einträge (Zeile {i+1})")
     elif stripped.startswith("var LON_EDGES=") and lon_edges is None:
         lon_edges = json.loads(stripped[len("var LON_EDGES="):].rstrip(";"))
         print(f"  LON_EDGES: {len(lon_edges)} Einträge (Zeile {i+1})")
@@ -124,21 +129,21 @@ print(f"  → {size:.1f} MB")
 # Mapping: (Zeilennummer der _add()-Zeile) → Ausgabedateiname
 # Zeilennummern (1-basiert) aus der Analyse:
 LAYER_MAP = {
-    1476:  "deutschland.geojson",
-    1533:  "nationalpark.geojson",
-    1622:  "naturschutzgebiet.geojson",
-    1711:  "ffh.geojson",
-    1800:  "landschaftsschutz.geojson",
-    1873:  "kreise.geojson",
-    1927:  "industriegebiet.geojson",
-    2016:  "gewerbegebiet.geojson",
-    2105:  "brachflaeche.geojson",
-    2194:  "leitungen_380kv.geojson",
-    2321:  "leitungen_220kv.geojson",
-    2445:  "leitungen_110kv.geojson",
-    2576:  "umspannwerke_380kv.geojson",
-    2675:  "umspannwerke_220kv.geojson",
-    2771:  "umspannwerke_110kv.geojson",
+    1563:  "deutschland.geojson",
+    1620:  "nationalpark.geojson",
+    1709:  "naturschutzgebiet.geojson",
+    1798:  "ffh.geojson",
+    1887:  "landschaftsschutz.geojson",
+    1960:  "kreise.geojson",
+    2014:  "industriegebiet.geojson",
+    2103:  "gewerbegebiet.geojson",
+    2192:  "brachflaeche.geojson",
+    2281:  "leitungen_380kv.geojson",
+    2408:  "leitungen_220kv.geojson",
+    2532:  "leitungen_110kv.geojson",
+    2663:  "umspannwerke_380kv.geojson",
+    2762:  "umspannwerke_220kv.geojson",
+    2858:  "umspannwerke_110kv.geojson",
 }
 
 print("\nExtrahiere GeoJSON-Layer ...")
@@ -150,10 +155,13 @@ for lineno, filename in LAYER_MAP.items():
         print(f"  WARNUNG: Zeile {lineno} – kein _add()-Aufruf gefunden")
         continue
 
-    json_str = m.group(1).rstrip().rstrip(")")  # schließende ) entfernen
-    # Letztes Semikolon entfernen, falls vorhanden
-    if json_str.endswith(";"):
-        json_str = json_str[:-1]
+    json_str = m.group(1)
+    # Alles nach dem letzten } abschneiden (entfernt ); oder ); etc.)
+    last_brace = json_str.rfind("}")
+    if last_brace == -1:
+        print(f"  WARNUNG: Zeile {lineno} – kein abschliessendes }} gefunden")
+        continue
+    json_str = json_str[:last_brace + 1]
 
     out_path = os.path.join(DATA_DIR, filename)
     print(f"  Zeile {lineno:5d}: {filename} ({len(line)//1024} KB) ...", end=" ", flush=True)
